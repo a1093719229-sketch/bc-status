@@ -108,15 +108,15 @@
       <h2>원격 조치</h2>
       <button id="readyBtn" type="button" class="big-btn">🔄 다시 준비 (꺼진 프로그램 다시 켜기)</button>
       <div id="cmdMsg" class="note">스트림덱 "다시 준비"와 똑같아요. 켜져 있는 프로그램은 건드리지 않아요. 10분에 한 번만 돼요.</div>
-      <button id="refreshBtn" type="button" class="big-btn">🔁 후원·환영 화면 새로고침</button>
-      <div id="refreshMsg" class="note">OBS의 후원 알림·후원 목록·환영 목록 화면만 다시 불러와요. 빨간불이 떴거나 후원이 안 뜰 때 눌러요. 오늘 합계는 그대로예요.</div>
+      <button id="refreshBtn" type="button" class="big-btn">🔁 후원·환영·점수 화면 새로고침</button>
+      <div id="refreshMsg" class="note">OBS의 후원 알림·후원 목록·환영 목록·점수판 화면만 다시 불러와요. 빨간불이 떴거나 후원·점수가 안 뜰 때 눌러요. 오늘 후원 합계와 팀 점수는 그대로예요.</div>
     </div>
     <div id="sessCard" class="card hide"><h2 id="sessTitle">지난 방송 성적표</h2><div id="sess"></div></div>
     <div id="liveCard" class="card hide"><h2>송출</h2><div id="live"></div></div>
     <div id="diagCard" class="card hide"><h2>버퍼링 진단</h2><div id="diag"></div></div>
     <div id="appsCard" class="card hide"><h2>프로그램 · 장치</h2><div id="apps"></div></div>
     <div id="soundCard" class="card hide"><h2>소리 (OBS)</h2><div id="sound"></div></div>
-    <div id="feedCard" class="card hide"><h2>후원 · 환영 알림</h2><div id="feeds"></div></div>
+    <div id="feedCard" class="card hide"><h2>후원 · 환영 · 점수</h2><div id="feeds"></div></div>
     <div id="pcCard" class="card hide"><h2>PC</h2><div id="pc"></div></div>
     <div class="card"><h2>최근 소식 (12시간)</h2><div id="events"><div class="c-sub">없음</div></div></div>
     <details id="graphCard" class="card"><summary>송출 그래프 (최근 12시간)</summary><div id="graph"></div></details>
@@ -197,7 +197,7 @@ const GUIDE_LOAD = { why: '인터넷은 괜찮았고 컴퓨터가 바빠서 화�
 const GUIDE_YT = { why: 'PC 쪽은 깨끗했어요. 버퍼링이 있었다면 유튜브나 보는 사람 인터넷 쪽일 가능성이 커요.', steps: [
   ['me', '폰 YouTube Studio 앱 → 라이브 → 스트림 상태 확인 (유튜브가 "양호"면 시청자 쪽 문제)'],
   ['me', '여러 시청자가 동시에 버퍼링이라고 하면 유튜브 쪽 일시 문제 → 대부분 몇 분 안에 풀림'] ] };
-const REFRESH = ['me', '위쪽 "원격 조치" → 🔁 후원·환영 화면 새로고침 누르기'];
+const REFRESH = ['me', '위쪽 "원격 조치" → 🔁 후원·환영·점수 화면 새로고침 누르기'];
 const GUIDES = [
   { re: /파일 뒤바뀜/, g: { why: '후원 목록(프롬프터)과 후원 알림(방송 화면) 파일이 서로 바뀌어 들어갔어요. 방송 화면에 엉뚱한 게 나가요.', steps: [
       ['me', '원격으로 바탕화면 BROADCAST\\계좌후원자동화 열기 → body2(목록, "오늘의 합계" 있는 것)와 body3(감사 문구) 이름을 서로 맞바꾸기'],
@@ -207,6 +207,11 @@ const GUIDES = [
   { re: /파일 없음|소스를 OBS에서 못 찾음/, g: { why: 'OBS 후원 화면이 가리키는 파일이 없거나, 후원 화면 소스 자체가 안 보여요.', steps: [
       ['me', '원격으로 OBS에서 해당 브라우저 소스 → 속성 → 로컬 파일 경로가 BROADCAST\\계좌후원자동화 안의 파일인지 확인'],
       ['me', '파일이 지워졌으면 바탕화면 BROADCAST\\설정백업 폴더에서 복사해 오기'] ] } },
+  { re: /config\.js/, g: { why: '점수판·후원 팝업이 쓰는 설정 파일(점수표시\\config.js)이 없거나 토픽이 비어 있어요. 점수·후원이 안 떠요.', steps: [
+      ['me', '원격으로 바탕화면 BROADCAST\\점수표시 폴더에 config.js가 있는지 확인'],
+      ['me', '없으면 바탕화면 BROADCAST\\설정백업\\(날짜)\\점수표시 에서 복사해 오기'], REFRESH] } },
+  { re: /(점수판|팀 대항전 바)이\(가\) 꺼져 있음/, g: { why: 'OBS에서 점수판 눈 아이콘이 꺼져 있어요. 점수를 입력해도 방송에 안 나와요.', steps: [
+      ['mom', 'OBS 소스 목록에서 점수판(또는 팀바) 옆 눈 아이콘 누르기 (평소엔 투명해서 켜 둬도 안 보여요)'], RECHECK] } },
   { re: /후원 알림이 꺼져 있음/, g: { why: 'OBS에서 방송 화면 후원 알림의 눈 아이콘이 꺼져 있어요. 후원이 와도 시청자에게 안 보여요.', steps: [
       ['mom', 'OBS 소스 목록에서 후원 알림 옆 눈 아이콘 누르기 (일부러 끈 거면 그대로)'], RECHECK] } },
   { re: /방송 화면에 프롬프터/, g: { why: '엄마만 봐야 하는 프롬프터용 화면이 방송 화면에 나가고 있어요.', steps: [
@@ -533,7 +538,7 @@ function render(dataMsgs, events) {
       n.appendChild(el('div', 'c-sub', 'OBS 화면'));
       if (!ov.length) n.appendChild(row('후원·환영 화면', 'OBS에서 못 찾음', 'r', 'c-bad'));
       ov.forEach((x) => {
-        const bad = { nofile: '파일 없음', swap: '파일 뒤바뀜', topic: '예전 토픽' }[x.st];
+        const bad = { nofile: '파일 없음', swap: '파일 뒤바뀜', topic: '예전 토픽', nocfg: '설정 파일 없음' }[x.st];
         let txt = bad || '정상', dot = bad ? 'r' : 'g';
         if (!bad && x.air === false && /^방송/.test(x.l)) { txt = '꺼져 있음 (눈 아이콘)'; dot = 'n'; }
         if (!bad && x.air === true && /^방송/.test(x.l)) txt = '정상 · 방송에 나감';
@@ -633,7 +638,7 @@ async function sendCmd(c, btnId, msgId, question) {
 $('readyBtn').addEventListener('click', () => sendCmd('ready', 'readyBtn', 'cmdMsg',
   '엄마 PC에서 "다시 준비"를 실행할까요?\n\n꺼진 프로그램만 다시 켜요. 엄마 PC에서 안내 음성이 나와요.'));
 $('refreshBtn').addEventListener('click', () => sendCmd('refresh', 'refreshBtn', 'refreshMsg',
-  'OBS의 후원·환영 화면을 새로고침할까요?\n\n방송 중이어도 괜찮아요. 프롬프터의 최근 후원 목록과 환영 이름은 비워지고, 오늘 합계는 그대로예요.'));
+  'OBS의 후원·환영·점수 화면을 새로고침할까요?\n\n방송 중이어도 괜찮아요. 프롬프터의 최근 후원 목록과 환영 이름은 비워지고, 오늘 후원 합계와 팀 점수는 그대로예요.'));
 
 function start() {
   const raw = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
