@@ -24,6 +24,14 @@
   body.dock { padding: 8px 8px 16px; }
   body.dock #cmdCard, body.dock #diagCard, body.dock #appsCard, body.dock #soundCard, body.dock #feedCard,
   body.dock #pcCard, body.dock #eventsCard, body.dock #graphCard, body.dock #foot { display: none !important; }
+  /* 버튼만 (엄마 OBS 도크): 주소에 ?dock=btn → 까만 화면에 새로고침 버튼 하나 */
+  body.btnonly { background: #000 !important; padding: 6px !important; }
+  body.btnonly header, body.btnonly #setup, body.btnonly #main > :not(#quickCard) { display: none !important; }
+  body.btnonly .wrap { max-width: none; }
+  body.btnonly #quickCard { background: transparent; border: none; box-shadow: none; padding: 0; margin: 0; }
+  body.btnonly #dockRefreshMsg { display: none; }
+  body.btnonly .accent-btn { font-size: 20px; min-height: calc(100vh - 12px); }
+  body.btnonly .accent-btn:disabled { opacity: 1; background: #1e3a8a; }
   header { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 12px; }
   header h1 { font-size: 17px; margin: 0; font-weight: 700; }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
@@ -140,6 +148,8 @@
 const NTFY = 'https://ntfy.sh/';
 const DOCK = /[?&]dock\b/.test(location.search);   // OBS 도크(엄마 PC)용 간단 모드
 if (DOCK) document.body.classList.add('dock');
+const BTN = /[?&]dock=btn\b/.test(location.search);   // 버튼만 (상태 안 불러옴)
+if (BTN) document.body.classList.add('btnonly');
 const $ = (id) => document.getElementById(id);
 let topic = '';
 
@@ -610,6 +620,7 @@ function render(dataMsgs, events) {
 
 let busy = false;
 async function load() {
+  if (BTN) return;   // 버튼만 모드는 상태를 안 불러옴
   if (!topic || busy) return;
   busy = true;
   try {
@@ -661,8 +672,16 @@ $('readyBtn').addEventListener('click', () => sendCmd('ready', 'readyBtn', 'cmdM
 $('refreshBtn').addEventListener('click', () => sendCmd('refresh', 'refreshBtn', 'refreshMsg',
   'OBS의 후원·환영·점수 화면을 새로고침할까요?\n\n방송 중이어도 괜찮아요. 프롬프터의 최근 후원 목록과 환영 이름은 비워지고, 오늘 후원 합계와 팀 점수는 그대로예요.'));
 // OBS 도크 안에서는 확인 창(confirm)이 안 뜰 수 있어서 바로 보냄 (새로고침은 위험하지 않음)
-$('dockRefreshBtn').addEventListener('click', () => sendCmd('refresh', 'dockRefreshBtn', 'dockRefreshMsg', '', dockKey,
-  '눌렀어요! 30초 안에 새로고침돼요. (1분 뒤에 다시 누를 수 있어요)'));
+const DOCK_BTN_TEXT = $('dockRefreshBtn').textContent;
+$('dockRefreshBtn').addEventListener('click', async () => {
+  await sendCmd('refresh', 'dockRefreshBtn', 'dockRefreshMsg', '', dockKey,
+    '눌렀어요! 30초 안에 새로고침돼요. (1분 뒤에 다시 누를 수 있어요)');
+  if (!BTN) return;
+  // 버튼만 모드: 결과를 버튼 글자로 보여 주고 1분 뒤 원래대로
+  const b = $('dockRefreshBtn');
+  b.textContent = $('dockRefreshMsg').className.includes('c-bad') ? '⚠️ 안 됐어요 · 인터넷 확인' : '✅ 눌렀어요! 30초 안에 바뀌어요';
+  setTimeout(() => { b.textContent = DOCK_BTN_TEXT; }, 60000);
+});
 
 function start() {
   const raw = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
