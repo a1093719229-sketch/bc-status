@@ -43,7 +43,25 @@
           font-size: 13px; font-weight: 800; margin-right: 6px; }
   .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; width: 90px; display: inline-block; vertical-align: middle; margin-left: 8px; }
   .bar i { display: block; height: 100%; background: var(--ok); }
-  ul.prob { margin: 0; padding-left: 20px; } ul.prob li { margin: 4px 0; font-size: 15px; }
+  ul.prob { list-style: none; margin: 0; padding: 0; }
+  ul.prob > li { border-top: 1px solid var(--line); }
+  ul.prob > li:first-child { border-top: 0; }
+  details > summary { list-style: none; cursor: pointer; padding: 9px 0; font-size: 15px; font-weight: 600;
+                      display: flex; gap: 8px; align-items: flex-start; -webkit-tap-highlight-color: transparent; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: '▶'; font-size: 11px; color: var(--sub); margin-top: 4px;
+                              transition: transform .15s; flex: none; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details > summary .more { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--sub); flex: none; padding-left: 8px; }
+  details[open] > summary .more { display: none; }
+  .guide { padding: 0 0 12px 19px; font-size: 14px; line-height: 1.6; }
+  .guide .why { color: var(--sub); margin-bottom: 6px; }
+  .guide ol { margin: 0; padding-left: 18px; }
+  .guide ol li { margin: 4px 0; }
+  .who { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 0 5px; margin-right: 5px; vertical-align: 1px; }
+  .who.mom { background: #ffe9c7; color: #8a5300; }
+  .who.me { background: #dbe8ff; color: #1d4ea8; }
+  .who.after { background: #e4e7eb; color: #4a525c; }
   .ev { padding: 9px 0; border-top: 1px solid var(--line); }
   .ev:first-of-type { border-top: 0; }
   .ev .t { font-size: 12px; color: var(--sub); }
@@ -54,6 +72,19 @@
   input { font: inherit; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
           background: var(--bg); color: var(--text); margin: 8px 0; }
   .hide { display: none; }
+  .big-btn { width: 100%; padding: 13px; font-size: 16px; font-weight: 700; border-radius: 12px; }
+  .big-btn:disabled { opacity: .5; }
+  details.card > summary { padding: 0; font-size: 13px; color: var(--sub); }
+  details.card[open] > summary { margin-bottom: 10px; }
+  .sub-list { margin: 0 0 6px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+  .note { font-size: 12px; color: var(--sub); margin-top: 8px; line-height: 1.5; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--sub); font-size: 10px; }
+  svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+  svg.chart .band { fill: #3b82f6; opacity: .18; }
+  svg.chart .hi { fill: none; stroke: #3b82f6; stroke-width: 1.6; }
+  svg.chart .drop { fill: var(--bad); }
+  svg.chart .rc { fill: var(--bad); }
 </style>
 </head>
 <body>
@@ -72,12 +103,21 @@
 
   <div id="main" class="hide">
     <div id="hero" class="hero off"><div class="big">불러오는 중…</div></div>
-    <div id="probCard" class="card hide"><h2>지금 문제</h2><ul id="probs" class="prob"></ul></div>
+    <div id="probCard" class="card hide"><h2>지금 문제 · ▶ 누르면 대응법</h2><ul id="probs" class="prob"></ul></div>
+    <div id="cmdCard" class="card hide">
+      <h2>원격 조치</h2>
+      <button id="readyBtn" type="button" class="big-btn">🔄 다시 준비 (꺼진 프로그램 다시 켜기)</button>
+      <div id="cmdMsg" class="note">스트림덱 "다시 준비"와 똑같아요. 켜져 있는 프로그램은 건드리지 않아요. 10분에 한 번만 돼요.</div>
+    </div>
+    <div id="sessCard" class="card hide"><h2 id="sessTitle">지난 방송 성적표</h2><div id="sess"></div></div>
     <div id="liveCard" class="card hide"><h2>송출</h2><div id="live"></div></div>
-    <div id="appsCard" class="card hide"><h2>프로그램</h2><div id="apps"></div></div>
+    <div id="diagCard" class="card hide"><h2>버퍼링 진단</h2><div id="diag"></div></div>
+    <div id="appsCard" class="card hide"><h2>프로그램 · 장치</h2><div id="apps"></div></div>
     <div id="soundCard" class="card hide"><h2>소리 (OBS)</h2><div id="sound"></div></div>
+    <div id="feedCard" class="card hide"><h2>후원 · 환영 알림 (최근 12시간)</h2><div id="feeds"></div></div>
     <div id="pcCard" class="card hide"><h2>PC</h2><div id="pc"></div></div>
     <div class="card"><h2>최근 소식 (12시간)</h2><div id="events"><div class="c-sub">없음</div></div></div>
+    <details id="graphCard" class="card"><summary>송출 그래프 (최근 12시간)</summary><div id="graph"></div></details>
     <div class="foot" id="foot"></div>
   </div>
 </div>
@@ -123,6 +163,109 @@ function dur(sec) {
   return (h ? h + '시간 ' : '') + m + '분';
 }
 
+// ===== 대응법 (▶ 눌러서 펼침) =====
+// 각 단계: [누가, 할 일]  누가 = mom(엄마) / me(원격, 나) / after(방송 끝나고)
+const WHO = { mom: '엄마', me: '원격', after: '방송 후' };
+const READY = ['mom', '스트림덱 "다시 준비" 버튼 누르기 (꺼진 프로그램만 다시 켜짐) — 위쪽 "원격 조치" 버튼으로 폰에서 눌러도 같아요'];
+const RECHECK = ['me', '1~2분 뒤 이 화면 새로고침 → 문제가 사라졌는지 확인'];
+const APP_GUIDE = {
+  'OBS': { why: '방송 화면을 유튜브로 보내는 프로그램이라 꺼지면 방송이 멈춰요.',
+    steps: [READY, ['mom', 'OBS가 켜지면 "방송 시작" 다시 누르기'], ['me', '폰 YouTube Studio에서 방송이 다시 들어오는지 확인']] },
+  '스튜디오 원': { why: '목소리·반주 소리를 처리해요. 꺼지면 소리가 안 나가요.',
+    steps: [READY, ['mom', '스튜디오 원이 켜지고 setting 곡이 열렸는지 보기'], RECHECK] },
+  '옵스봇 센터': { why: '얼굴 카메라 프로그램이에요. 꺼지면 얼굴 화면이 까매져요.',
+    steps: [READY, ['mom', '옵스봇 프로그램에서 가상카메라 버튼(4번째 빨간 버튼) 켜기'], ['mom', '프리즘에 얼굴이 나오는지 보기']] },
+  '프리즘 렌즈': { why: '얼굴 화면을 OBS로 넘겨줘요. 꺼지면 얼굴 화면이 까매져요.',
+    steps: [READY, ['mom', '프리즘에 얼굴이 나오는지 보기 (까마면 옵스봇 가상카메라 켜기)'], RECHECK] },
+  '스트림덱': { why: '버튼 패드 프로그램이라 꺼지면 버튼이 하나도 안 먹어요 ("다시 준비"도 안 됨).',
+    steps: [['mom', '시작 메뉴에서 Stream Deck 눌러서 켜기'], ['me', '엄마가 어려우면 원격으로 들어가서 켜기']] },
+  '스트림봇': { why: '환영 인사·슈퍼챗 알림을 띄워요. 꺼지면 이 알림이 멈춰요 (방송 자체는 괜찮음).',
+    steps: [READY, RECHECK] },
+  '토탈믹스': { why: 'RME 소리 설정 프로그램이에요. 꺼져도 보통 소리는 나지만 확인이 필요해요.',
+    steps: [READY, ['mom', '반주·마이크 소리가 평소처럼 나는지 들어보기']] },
+};
+const GUIDE_NET = { why: '집 인터넷 → 유튜브로 보내는 길이 불안정했어요.', steps: [
+  ['mom', '방송 중에 집에서 다른 인터넷 사용 줄이기 (TV·영상, 큰 파일 받기, 폰 사진 백업)'],
+  ['me', '방송 중엔 원격 접속 자제 (원격도 인터넷을 씀)'],
+  ['mom', '계속 끊기면 공유기 불·랜선 확인 (공유기 껐다 켜기는 방송이 끊기니 최후의 방법)'],
+  ['after', '원격으로 OBS 송출 비트레이트·동적 비트레이트 설정 점검'] ] };
+const GUIDE_LOAD = { why: '인터넷은 괜찮았고 컴퓨터가 바빠서 화면 처리를 버벅였어요.', steps: [
+  ['mom', '방송에 안 쓰는 창(인터넷 창, 영상 등) 닫기'],
+  ['after', '원격으로 OBS 인코더(NVENC 그래픽카드 사용)·해상도 설정 점검'] ] };
+const GUIDE_YT = { why: 'PC 쪽은 깨끗했어요. 버퍼링이 있었다면 유튜브나 보는 사람 인터넷 쪽일 가능성이 커요.', steps: [
+  ['me', '폰 YouTube Studio 앱 → 라이브 → 스트림 상태 확인 (유튜브가 "양호"면 시청자 쪽 문제)'],
+  ['me', '여러 시청자가 동시에 버퍼링이라고 하면 유튜브 쪽 일시 문제 → 대부분 몇 분 안에 풀림'] ] };
+const GUIDES = [
+  { re: /^연락 끊김/, g: { why: '대시보드에 PC 소식이 안 오고 있어요. PC가 꺼졌거나 집 인터넷이 끊겼을 수 있어요.', steps: [
+      ['me', '엄마한테 전화해서 PC 화면이 켜져 있는지 물어보기'],
+      ['me', '폰 YouTube로 방송이 나오는지 보기 (나오면 인터넷은 살아있고 감시 프로그램만 멈춘 것)'],
+      ['mom', '인터넷이 끊겼으면 공유기 불 확인, 껐다 켜기'],
+      ['me', '방송이 멀쩡하면 끝나고 원격으로 들어가 확인 (감시 프로그램은 "다시 준비"로 다시 켜짐)'] ] } },
+  { re: /setting/, g: { why: '스튜디오 원은 켜졌지만 방송용 곡(setting)이 안 열렸어요. 목소리 효과가 안 들어가요.', steps: [
+      ['mom', '스튜디오 원 창 닫기 (저장할지 물으면 "아니요")'], READY, RECHECK] } },
+  { re: /RME/, g: { why: '소리 장비(RME)를 컴퓨터가 못 찾고 있어요. 소리가 하나도 안 나갈 수 있어요.', steps: [
+      ['mom', 'RME 장비 전원 불이 켜져 있는지 보기'], ['mom', 'RME USB 선이 꽂혀 있는지 보기 (뽑았다 다시 꽂기)'], READY, RECHECK] } },
+  { re: /장치 번호/, g: { why: 'RME 장치 이름이 바뀌어서 OBS가 소리 장치를 놓쳤을 수 있어요.', steps: [
+      ['me', '원격으로 OBS 소리 장치 3개 다시 고르기: 반주 = SPDIF/ADAT 1+2, 신청자 = ADAT 3+4, 마이크 = ADAT 5+6'],
+      ['me', '이 화면 "소리" 칸에서 막대가 움직이는지 확인'] ] } },
+  { re: /OBS 상태 확인/, g: { why: 'OBS는 켜져 있는데 상태를 못 읽고 있어요. 방송은 정상일 수 있어요.', steps: [
+      ['me', '폰 YouTube로 방송이 나오는지 먼저 보기'],
+      ['mom', 'OBS 창이 멈춰 있거나 오류 창이 떠 있는지 보기'],
+      ['after', '원격으로 OBS 도구 → WebSocket 서버 설정이 켜져 있는지 확인'] ] } },
+  { re: /옵스봇 카메라/, g: { why: '얼굴 카메라가 USB에서 빠졌거나 인식이 안 돼요.', steps: [
+      ['mom', '카메라 USB 선 뽑았다 다시 꽂기'], ['mom', '옵스봇 프로그램 껐다 켜고 가상카메라 버튼 켜기'],
+      ['mom', '프리즘에 얼굴이 나오는지 보기 (까만데 방 불이 꺼져 있으면 불 켜기)'] ] } },
+  { re: /캡처보드/, g: { why: '가사 화면을 받는 캡처보드가 인식이 안 돼요. 가사가 안 나올 수 있어요.', steps: [
+      ['mom', '캡처보드 USB 선, 가사 기계(엘프)와 연결된 HDMI 선 확인'], ['mom', '가사 기계 화면이 켜져 있는지 보기'],
+      ['me', '원격으로 OBS 가사 소스 → 속성에서 장치 다시 고르기 (또는 비활성화→활성화)'] ] } },
+  { re: /전송 한도/, g: { why: '오늘 ntfy 무료 전송 개수를 거의 다 썼어요. 다 쓰면 환영·슈퍼챗 알림이 방송 화면에 안 떠요.', steps: [
+      ['me', '감시는 알아서 덜 보내도록 되어 있어요 (1시간에 한 번)'],
+      ['me', '"후원 · 환영 알림" 칸의 초기화 시각이 지나면 다시 풀려요'],
+      ['after', '자주 그러면 환영 알림을 줄이거나 ntfy 유료(하루 한도 늘리기) 검토'] ] } },
+  { re: /^인터넷 끊김/, g: { why: 'PC 인터넷이 끊겼어요. 방송도 끊겼을 가능성이 커요.', steps: [
+      ['mom', '공유기 불, PC 뒤 랜선 확인'], ['mom', '안 되면 공유기 전원 껐다 켜기 (1~2분 걸림)'],
+      ['me', 'OBS는 스스로 다시 연결해요. 1~2분 뒤 폰 YouTube로 방송 확인'],
+      ['me', '후원 알림은 인터넷이 돌아오면 놓친 것까지 알아서 받아와요'] ] } },
+  { re: /ntfy/, g: { why: '알림 서버(ntfy)가 잠깐 이상해요. 우리 PC 문제는 아니에요.', steps: [
+      ['me', '보통 몇 분 안에 풀려요. 기다리기'], ['mom', '그동안 계좌 후원은 은행 앱으로 확인'] ] } },
+  { re: /송출 끊김/, g: { why: 'OBS가 유튜브로 보내다가 끊겨서 다시 연결하는 중이에요.', steps: [
+      ['me', '1~2분 기다리기 (대부분 저절로 다시 붙음)'], ['me', '폰 YouTube로 방송이 다시 나오는지 확인'],
+      ['mom', '2분 넘게 안 돌아오면 "방송 중지" → "방송 시작" 다시 누르기'], ['me', '방송 중엔 원격 접속 자제'] ] } },
+  { re: /프레임 손실/, g: GUIDE_NET },
+  { re: /화면 처리|CPU/, g: GUIDE_LOAD },
+  { re: /음소거/, g: { why: 'OBS에서 이 소리가 꺼져(음소거) 있어요. 일부러 끈 게 아니면 시청자에게 안 들려요.', steps: [
+      ['mom', 'OBS 아래 "오디오 믹서"에서 해당 이름 옆 스피커 아이콘 누르기 (빨간색 → 해제)'], RECHECK] } },
+];
+function guideFor(text, d) {
+  const m = /^(.+) 꺼짐$/.exec(text);
+  if (m && APP_GUIDE[m[1]]) return APP_GUIDE[m[1]];
+  for (const x of GUIDES) if (x.re.test(text)) return x.g;
+  return { why: '', steps: [READY, RECHECK, ['me', '그래도 안 되면 원격으로 들어가서 확인']] };
+}
+const openGuides = new Set();   // 1분마다 다시 그려도 펼친 건 그대로 두기
+function guideBlock(title, g) {
+  const det = el('details');
+  const key = title + '|' + g.why;
+  det.open = openGuides.has(key);
+  det.addEventListener('toggle', () => { if (det.open) openGuides.add(key); else openGuides.delete(key); });
+  const sum = el('summary');
+  sum.appendChild(el('span', '', title));
+  sum.appendChild(el('span', 'more', '대응법'));
+  det.appendChild(sum);
+  const box = el('div', 'guide');
+  if (g.why) box.appendChild(el('div', 'why', g.why));
+  const ol = el('ol');
+  g.steps.forEach((s) => {
+    const li = el('li');
+    li.appendChild(el('span', 'who ' + s[0], WHO[s[0]]));
+    li.appendChild(document.createTextNode(s[1]));
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+  det.appendChild(box);
+  return det;
+}
+
 async function poll(t) {
   const res = await fetch(NTFY + encodeURIComponent(t) + '/json?poll=1&since=12h', { cache: 'no-store' });
   if (!res.ok) throw new Error('ntfy ' + res.status);
@@ -131,11 +274,87 @@ async function poll(t) {
              .filter((m) => m && m.event === 'message');
 }
 
-function render(dataMsgs, events) {
-  let d = null, dTime = 0;
-  for (let i = dataMsgs.length - 1; i >= 0 && !d; i--) {
-    try { d = JSON.parse(dataMsgs[i].message); dTime = dataMsgs[i].time; } catch (e) { d = null; }
+function hm(sec) { return new Date(sec * 1000).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }); }
+function secTxt(s) { s = Math.round(s); return s < 60 ? s + '초' : Math.floor(s / 60) + '분' + (s % 60 ? ' ' + (s % 60) + '초' : ''); }
+
+function renderSess(s) {
+  const n = clear('sess');
+  const eps = Array.isArray(s.eps) ? s.eps : [];
+  const probs = Array.isArray(s.probs) ? s.probs : [];
+  const badSec = eps.reduce((a, e) => a + (e.s || 0), 0);
+  $('sessTitle').textContent = '지난 방송 성적표 · ' + new Date(s.start * 1000).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' });
+  const v = el('div');
+  v.style.cssText = 'font-weight:700;font-size:16px;line-height:1.5;margin-bottom:8px;';
+  const netBad = s.reconn > 0 || badSec >= 120;
+  if (!eps.length && !s.reconn) { v.className = 'c-ok'; v.textContent = '🟢 끊김 없이 깨끗하게 나갔어요'; }
+  else if (netBad) { v.className = 'c-bad'; v.textContent = '🔴 버퍼링이 꽤 있었어요 (집 인터넷 → 유튜브 쪽)'; }
+  else { v.className = 'c-warn'; v.textContent = '🟡 잠깐 흔들린 적이 ' + eps.length + '번 있었어요'; }
+  n.appendChild(v);
+  n.appendChild(row('방송 시간', hm(s.start) + ' ~ ' + hm(s.end) + ' (' + dur(Math.max(0, s.end - s.start)) + ')'));
+  n.appendChild(row('버퍼링 의심', eps.length ? eps.length + (eps.length >= 20 ? '번 이상' : '번') + ' · 합계 ' + secTxt(badSec) : '없음', eps.length ? (netBad ? 'r' : 'y') : 'g'));
+  n.appendChild(row('재연결', s.reconn ? s.reconn + '번' : '없음', s.reconn ? 'r' : 'g'));
+  n.appendChild(row('프레임 손실 (최대)', (s.dropMax || 0) + '%', s.dropMax >= 5 ? 'r' : s.dropMax >= 2 ? 'y' : 'g'));
+  if (s.kbpsMax) n.appendChild(row('보내는 속도 (최저~최고)', (s.kbpsMin / 1000).toFixed(1) + '~' + (s.kbpsMax / 1000).toFixed(1) + 'Mbps', s.kbpsMin < s.kbpsMax * 0.5 ? 'y' : 'g'));
+  n.appendChild(row('방송 중 생긴 문제', probs.length ? probs.length + '건' : '없음', probs.length ? 'y' : 'g'));
+  if (eps.length) {
+    const det = el('details'); det.appendChild(el('summary', '', '버퍼링 의심 시각 보기'));
+    const ul = el('ul', 'sub-list');
+    eps.forEach((e) => ul.appendChild(el('li', '', hm(e.t) + ' · ' + secTxt(e.s) + ' · ' + e.why)));
+    det.appendChild(ul); n.appendChild(det);
   }
+  if (probs.length) {
+    const det = el('details'); det.appendChild(el('summary', '', '방송 중 생긴 문제 보기'));
+    const ul = el('ul', 'sub-list'); probs.forEach((p) => ul.appendChild(el('li', '', p)));
+    det.appendChild(ul); n.appendChild(det);
+  }
+  if (eps.length || s.reconn) n.appendChild(guideBlock('대응법 보기', GUIDE_NET));
+  n.appendChild(el('div', 'note', '30초마다 잰 값이에요. 버퍼링 의심 = 재연결, 프레임 손실 2% 이상, 유튜브 서버 연결 실패, 송출 혼잡.'));
+}
+
+function renderGraph(snaps) {
+  const n = clear('graph');
+  const pts = snaps.filter((x) => x.obs && x.obs.win && x.obs.win.n > 0).map((x) => ({ t: x.t, w: x.obs.win }));
+  if (pts.length < 2) { n.appendChild(el('div', 'c-sub', '최근 12시간 방송 기록이 아직 없어요 (방송 중 10분마다 한 점).')); return; }
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 320, H = 170, L = 28, R = 6, T = 10, CH = 100, DT = 122, DH = 24;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'chart');
+  const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; svg.appendChild(e); return e; };
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const maxK = Math.max(1000, ...pts.map((p) => p.w.kbpsMax || 0)) * 1.1;
+  const X = (t) => L + (W - L - R) * (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0));
+  const Y = (k) => T + CH - CH * Math.min(1, (k || 0) / maxK);
+  [0, 0.5, 1].forEach((f) => { const y = T + CH - CH * f; mk('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid' }); mk('text', { x: L - 3, y: y + 3, 'text-anchor': 'end' }, (maxK * f / 1000).toFixed(1)); });
+  // 방송이 끊긴 구간(25분 넘게 점 없음)은 선을 나눔
+  const segs = []; let cur = [];
+  pts.forEach((p, i) => { if (i && p.t - pts[i - 1].t > 1500) { segs.push(cur); cur = []; } cur.push(p); });
+  segs.push(cur);
+  segs.forEach((sg) => {
+    if (sg.length === 1) { mk('circle', { cx: X(sg[0].t), cy: Y(sg[0].w.kbpsMax), r: 2, class: 'rc' }).setAttribute('style', 'fill:#3b82f6'); return; }
+    const top = sg.map((p) => X(p.t) + ',' + Y(p.w.kbpsMax)).join(' ');
+    const bot = sg.slice().reverse().map((p) => X(p.t) + ',' + Y(p.w.kbpsMin || p.w.kbpsMax)).join(' ');
+    mk('polygon', { points: top + ' ' + bot, class: 'band' });
+    mk('polyline', { points: top, class: 'hi' });
+  });
+  // 프레임 손실 막대 (10% 이상은 꽉 참) + 재연결 표시
+  mk('line', { x1: L, x2: W - R, y1: DT + DH, y2: DT + DH, class: 'grid' });
+  mk('text', { x: L - 3, y: DT + DH, 'text-anchor': 'end' }, '손실');
+  pts.forEach((p) => {
+    const h = DH * Math.min(1, (p.w.dropMax || 0) / 10);
+    if (h > 0) mk('rect', { x: X(p.t) - 2, y: DT + DH - h, width: 4, height: h, class: 'drop' });
+    if (p.w.reconn) mk('text', { x: X(p.t), y: T + 8, 'text-anchor': 'middle', class: 'rc', style: 'fill:var(--bad);font-size:11px' }, '▼');
+  });
+  mk('text', { x: L, y: H - 4 }, hm(t0));
+  mk('text', { x: W - R, y: H - 4, 'text-anchor': 'end' }, hm(t1));
+  n.appendChild(svg);
+  n.appendChild(el('div', 'note', '파란 띠 = 보내는 속도 (Mbps, 10분 동안 최저~최고), 빨간 막대 = 프레임 손실 (높을수록 나쁨, 10% 이상은 꽉 참), ▼ = 재연결. 띠가 갑자기 아래로 꺼지면 그때 인터넷이 흔들린 거예요.'));
+}
+
+function render(dataMsgs, events) {
+  const snaps = [];
+  dataMsgs.forEach((m) => { try { const x = JSON.parse(m.message); if (x && x.t) snaps.push(x); } catch (e) {} });
+  snaps.sort((a, b) => a.t - b.t);
+  const d = snaps.length ? snaps[snaps.length - 1] : null;
   const lastEv = events.length ? events[events.length - 1] : null;
 
   // ---- 큰 상태 ----
@@ -172,10 +391,12 @@ function render(dataMsgs, events) {
   hero.appendChild(heroBig); hero.appendChild(heroSmall);
 
   const hasLive = d && !d.off;
-  // ---- 문제 ----
-  const probs = (d && d.problems) || [];
+  // ---- 문제 (▶ 누르면 대응법) ----
+  const stale = !!(d && !d.off && now - d.t > ((d.next || 30) + 6) * 60);
+  const probs = (stale ? ['연락 끊김'] : []).concat((d && d.problems) || []);
   show('probCard', probs.length > 0);
-  const pu = clear('probs'); probs.forEach((p) => pu.appendChild(el('li', '', p)));
+  const pu = clear('probs');
+  probs.forEach((p) => { const li = el('li'); li.appendChild(guideBlock(p, guideFor(p, d))); pu.appendChild(li); });
 
   // ---- 송출 ----
   show('liveCard', hasLive);
@@ -191,9 +412,46 @@ function render(dataMsgs, events) {
         n.appendChild(row('프레임 손실(최근)', (o.drop || 0) + '%', (o.drop || 0) >= 5 ? 'r' : (o.drop || 0) >= 1 ? 'y' : 'g'));
         if (o.reconn) n.appendChild(row('연결', '재연결 중', 'r', 'c-bad'));
       }
-      n.appendChild(row('녹화', o.rec ? '녹화 중' : '안 함', o.rec ? 'g' : 'n'));
+      if (o.live) n.appendChild(row('보내는 속도', o.kbps ? (o.kbps / 1000).toFixed(1) + 'Mbps' : '-', o.kbps ? 'g' : 'n'));
       n.appendChild(row('현재 장면', o.scene || '-'));
       n.appendChild(row('OBS 화면 처리', (o.fps || 0) + 'fps · 버벅임 ' + (o.render || 0) + '%', (o.render || 0) >= 5 ? 'r' : 'g'));
+    }
+  }
+
+  // ---- 버퍼링 진단 (지난 갱신 이후 가장 나빴던 순간) ----
+  const w = hasLive && d.obs && d.obs.ok && d.obs.live ? d.obs.win : null;
+  show('diagCard', !!w);
+  if (w) {
+    const n = clear('diag');
+    const mins = Math.max(1, Math.round((w.n || 1) * 30 / 60));
+    const kbpsDrop = w.kbpsMin && w.kbpsMax && w.kbpsMin < w.kbpsMax * 0.5;
+    const netBad = w.reconn > 0 || w.dropMax >= 2 || w.congMax >= 0.3 || w.ytFail > 0 || kbpsDrop;
+    const loadBad = w.renderMax >= 5;
+    const verdict = el('div');
+    verdict.style.cssText = 'font-weight:700;font-size:15px;line-height:1.5;margin-bottom:8px;';
+    if (netBad) {
+      verdict.className = 'c-bad';
+      verdict.textContent = '🔴 집 인터넷 → 유튜브로 보내는 게 불안정했어요. 버퍼링 원인이 PC 쪽(인터넷)일 가능성이 커요.';
+    } else if (loadBad) {
+      verdict.className = 'c-warn';
+      verdict.textContent = '🟡 인터넷은 괜찮았는데 컴퓨터가 화면 처리를 버벅였어요 (컴퓨터 부하).';
+    } else {
+      verdict.className = 'c-ok';
+      verdict.textContent = '🟢 PC 쪽 송출은 깨끗했어요. 버퍼링이 있었다면 유튜브나 시청자 인터넷 쪽일 가능성이 커요.';
+    }
+    n.appendChild(verdict);
+    n.appendChild(guideBlock('대응법 보기', netBad ? GUIDE_NET : loadBad ? GUIDE_LOAD : GUIDE_YT));
+    n.appendChild(el('div', 'c-sub', '최근 약 ' + mins + '분 동안 30초마다 잰 값 중 가장 나빴던 값'));
+    n.lastChild.style.cssText = 'font-size:12px;margin-bottom:4px;';
+    n.appendChild(row('프레임 손실 (최대)', w.dropMax + '%', w.dropMax >= 2 ? 'r' : w.dropMax > 0 ? 'y' : 'g'));
+    n.appendChild(row('보내는 속도 (최저~최고)', w.kbpsMin ? (w.kbpsMin / 1000).toFixed(1) + '~' + (w.kbpsMax / 1000).toFixed(1) + 'Mbps' : '-', kbpsDrop ? 'r' : 'g'));
+    n.appendChild(row('재연결', w.reconn ? w.reconn + '번' : '없음', w.reconn ? 'r' : 'g'));
+    n.appendChild(row('유튜브 서버 연결', w.ytFail ? w.ytFail + '번 실패' : '최대 ' + w.ytmsMax + 'ms', w.ytFail ? 'r' : w.ytmsMax > 300 ? 'y' : 'g'));
+    n.appendChild(row('화면 처리 버벅임 (최대)', w.renderMax + '%', w.renderMax >= 5 ? 'r' : 'g'));
+    if (!netBad && !loadBad) {
+      const tip = el('div', 'c-sub', '유튜브 쪽 상태는 폰 YouTube Studio 앱 → 라이브 → 스트림 상태에서 볼 수 있어요.');
+      tip.style.cssText = 'font-size:12px;margin-top:8px;';
+      n.appendChild(tip);
     }
   }
 
@@ -209,6 +467,8 @@ function render(dataMsgs, events) {
     });
     const ucx = { ok: ['정상', 'g'], missing: ['인식 안 됨', 'r'], renamed: ['장치 번호 바뀜', 'r'] }[d.ucx] || ['?', 'n'];
     n.appendChild(row('오디오 장비 (RME)', ucx[0], ucx[1]));
+    if (d.cam !== undefined) n.appendChild(row('옵스봇 카메라', d.cam ? '연결됨' : '인식 안 됨', d.cam ? 'g' : 'r', d.cam ? '' : 'c-bad'));
+    if (d.cap !== undefined) n.appendChild(row('가사 캡처보드', d.cap ? '연결됨' : '인식 안 됨', d.cap ? 'g' : 'r', d.cap ? '' : 'c-bad'));
   }
 
   // ---- 소리 ----
@@ -241,8 +501,44 @@ function render(dataMsgs, events) {
     const n = clear('pc');
     n.appendChild(row('CPU', d.cpu + '%', d.cpu >= 90 ? 'r' : d.cpu >= 70 ? 'y' : 'g'));
     n.appendChild(row('메모리', d.mem + '%', d.mem >= 90 ? 'r' : d.mem >= 80 ? 'y' : 'g'));
+    if (d.net !== undefined) {
+      const net = { ok: ['정상', 'g'], ntfy: ['ntfy 서버 이상', 'y'], fail: ['끊김', 'r'] }[d.net] || ['?', 'n'];
+      n.appendChild(row('인터넷 · 후원 알림 서버', net[0], net[1]));
+    }
     if (d.up !== undefined) n.appendChild(row('켜진 지', dur(d.up * 60)));
   }
+
+  // ---- 후원·환영 알림 + ntfy 사용량 ----
+  const feeds = hasLive && Array.isArray(d.feeds) ? d.feeds : null;
+  show('feedCard', !!feeds || !!(hasLive && d.quota));
+  if (feeds || (hasLive && d.quota)) {
+    const n = clear('feeds');
+    (feeds || []).forEach((f) => {
+      if (f.err) { n.appendChild(row(f.n, '확인 실패', 'r', 'c-bad')); return; }
+      n.appendChild(row(f.n, f.last ? f.c + '건 · 마지막 ' + ago(f.last) : '없음', f.last ? 'g' : 'n'));
+    });
+    if (d.quota && d.quota.lim) {
+      const left = d.quota.lim - d.quota.used;
+      n.appendChild(row('오늘 알림 전송', d.quota.used + ' / ' + d.quota.lim + '건',
+                        left < 30 ? 'r' : left < 80 ? 'y' : 'g', left < 30 ? 'c-bad' : ''));
+      if (d.quota.reset && left < 80) n.appendChild(row('한도 초기화', hm(d.quota.reset)));
+    }
+    n.appendChild(el('div', 'note', '알림이 ntfy 서버까지 온 기록이에요 (PC가 5분마다 확인). 사용량은 PC 인터넷 기준 하루 한도이고 스트림봇 환영·슈퍼챗 알림도 여기서 빠져요. 적게 남으면 감시가 알아서 덜 보내요.'));
+  }
+
+  // ---- 지난 방송 성적표 (방송 중이 아닐 때) ----
+  let sess = null;
+  for (let i = snaps.length - 1; i >= 0 && !sess; i--) if (snaps[i].sess) sess = snaps[i].sess;
+  try {
+    if (sess) localStorage.setItem('bcLastSess', JSON.stringify(sess));
+    else sess = JSON.parse(localStorage.getItem('bcLastSess') || 'null');
+  } catch (e) {}
+  const liveNow = !!(hasLive && d.obs && d.obs.ok && d.obs.live);
+  show('sessCard', !!sess && !liveNow);
+  if (sess && !liveNow) renderSess(sess);
+
+  // ---- 송출 그래프 ----
+  renderGraph(snaps);
 
   // ---- 최근 소식 ----
   const ev = clear('events');
@@ -273,11 +569,51 @@ async function load() {
   } finally { busy = false; }
 }
 
+// ===== "다시 준비" 버튼 =====
+// 주소 # 뒤의 &k= 열쇠로 서명해서 보냄. PC는 서명이 맞고, 2분 안이고, 10분에 한 번일 때만 "다시 준비"를 실행
+let cmdKey = '';
+function b64urlBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+}
+async function hmacHex(key, text) {
+  const k = await crypto.subtle.importKey('raw', b64urlBytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(sig), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function sendReady() {
+  const btn = $('readyBtn'), msg = $('cmdMsg');
+  if (!confirm('엄마 PC에서 "다시 준비"를 실행할까요?\n\n꺼진 프로그램만 다시 켜요. 엄마 PC에서 안내 음성이 나와요.')) return;
+  btn.disabled = true;
+  try {
+    const ts = Math.floor(Date.now() / 1000);
+    const n = Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
+    const sig = await hmacHex(cmdKey, 'ready|' + ts + '|' + n);
+    const res = await fetch(NTFY + encodeURIComponent(topic + '-cmd'), { method: 'POST', body: JSON.stringify({ c: 'ready', ts, n, sig }) });
+    if (!res.ok) throw new Error('ntfy ' + res.status);
+    msg.textContent = '보냈어요 (' + new Date().toLocaleTimeString('ko-KR') + '). PC가 30초 안에 받아서 시작하고, 결과는 알림과 "최근 소식"에 떠요.';
+    msg.className = 'note c-ok';
+    setTimeout(load, 40000); setTimeout(load, 120000);
+  } catch (e) {
+    msg.textContent = '보내기 실패: 폰 인터넷을 확인해 주세요. (' + e.message + ')';
+    msg.className = 'note c-bad';
+  } finally {
+    setTimeout(() => { btn.disabled = false; }, 60000);
+  }
+}
+$('readyBtn').addEventListener('click', sendReady);
+
 function start() {
-  const fromHash = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+  const raw = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+  let fromHash = raw, keyFromHash = '';
+  const ki = raw.indexOf('&k=');
+  if (ki >= 0) { fromHash = raw.slice(0, ki); keyFromHash = raw.slice(ki + 3); }
   if (fromHash) { localStorage.setItem('bcTopic', fromHash); }
+  if (keyFromHash) { localStorage.setItem('bcKey', keyFromHash); }
   topic = fromHash || localStorage.getItem('bcTopic') || '';
+  cmdKey = localStorage.getItem('bcKey') || '';
   show('setup', !topic); show('main', !!topic);
+  show('cmdCard', !!(topic && cmdKey && window.crypto && crypto.subtle));
   if (topic) load();
 }
 $('save').addEventListener('click', () => {
