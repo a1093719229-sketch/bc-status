@@ -23,7 +23,7 @@
   /* OBS 도크(엄마 PC)용: 주소에 ?dock=1 → 상태·문제·송출·성적표만, 버튼 없음 */
   body.dock { padding: 8px 8px 16px; }
   body.dock #cmdCard, body.dock #diagCard, body.dock #appsCard, body.dock #soundCard, body.dock #feedCard,
-  body.dock #pcCard, body.dock #eventsCard, body.dock #graphCard, body.dock #foot { display: none !important; }
+  body.dock #pcCard, body.dock #eventsCard, body.dock #graphCard, body.dock #foot, body.dock #specLink { display: none !important; }
   /* 버튼만 (엄마 OBS 도크): 주소에 ?dock=btn → 까만 화면에 새로고침 버튼 하나 */
   body.btnonly { background: #000 !important; padding: 6px !important; }
   body.btnonly header, body.btnonly #setup, body.btnonly #main > :not(#quickCard) { display: none !important; }
@@ -139,6 +139,7 @@
     <div id="eventsCard" class="card"><h2>최근 소식 (12시간)</h2><div id="events"><div class="c-sub">없음</div></div></div>
     <details id="graphCard" class="card"><summary>송출 그래프 (최근 12시간)</summary><div id="graph"></div></details>
     <div class="foot" id="foot"></div>
+    <div class="foot" id="specLink"><a href="https://github.com/a1093719229-sketch/bc-docs/blob/main/%EB%B0%A9%EC%86%A1%EC%8B%9C%EC%8A%A4%ED%85%9C_%EC%8A%A4%ED%8E%99%EA%B8%B0%EC%88%A0%EC%84%9C.md" target="_blank" rel="noopener" style="color:inherit">📘 스펙 기술서 (비공개, 로그인 필요)</a></div>
   </div>
 </div>
 
